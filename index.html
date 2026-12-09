@@ -1302,12 +1302,166 @@
         border: none;
         background: none;
         color: var(--ink-faint);
-        font-size: 11px;
+        /* 15% maior que os 11px originais */
+        font-size: 12.65px;
         cursor: pointer;
-        padding: 2px 4px;
+        /* Abaixo do nome do perfil, alinhado à esquerda com ele. */
+        align-self: flex-start;
+        padding: 2px 0;
+        margin-top: 2px;
       }
       .signout-btn:hover {
         color: var(--bad);
+      }
+      .sidebar-foot {
+        position: relative;
+      }
+      .user-profile {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      .user-profile-label {
+        font-size: 9.5px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--ink-faint);
+      }
+      .user-actions {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        flex-shrink: 0;
+      }
+      .profile-switch-btn {
+        border: 1px solid var(--border);
+        background: var(--surface-2);
+        color: var(--ink-muted);
+        border-radius: 6px;
+        font-size: 13px;
+        line-height: 1;
+        padding: 4px 7px;
+        cursor: pointer;
+      }
+      .profile-switch-btn:hover {
+        color: var(--ink);
+      }
+      .profile-menu {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 100%;
+        margin-bottom: 6px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+        padding: 6px;
+        z-index: 50;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .profile-menu[hidden] {
+        display: none;
+      }
+      .profile-menu-title {
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--ink-faint);
+        padding: 4px 8px;
+      }
+      .profile-menu-item {
+        border: none;
+        background: none;
+        text-align: left;
+        padding: 7px 8px;
+        border-radius: 6px;
+        cursor: pointer;
+        color: var(--ink);
+        font-size: 12.5px;
+        display: flex;
+        flex-direction: column;
+      }
+      .profile-menu-item small {
+        color: var(--ink-faint);
+        font-size: 11px;
+      }
+      .profile-menu-item:hover {
+        background: var(--surface-2);
+      }
+      .profile-menu-manage {
+        color: var(--ink-muted);
+        font-size: 11.5px;
+        border-top: 1px solid var(--border);
+        border-radius: 0 0 6px 6px;
+      }
+      /* Botão de mostrar/ocultar senha (olho) dentro dos campos de senha —
+         adicionado via JS em enhancePasswordInputs(). */
+      .pw-wrap {
+        position: relative;
+        display: block;
+        width: 100%;
+      }
+      .pw-wrap input {
+        padding-right: 36px !important;
+      }
+      .pw-toggle {
+        position: absolute;
+        right: 4px;
+        top: 50%;
+        transform: translateY(-50%);
+        border: none;
+        background: none;
+        color: var(--ink-faint);
+        cursor: pointer;
+        padding: 4px;
+        border-radius: 6px;
+        display: flex;
+        line-height: 0;
+      }
+      .pw-toggle:hover {
+        color: var(--ink);
+      }
+      /* Preenchimento automático do navegador (senha/e-mail salvos): o
+         Chrome pinta o campo de azul-claro por conta própria, fugindo do
+         tema. A sombra interna cobre esse fundo com a cor de superfície do
+         tema, e o text-fill mantém a cor do texto. */
+      input:-webkit-autofill,
+      input:-webkit-autofill:hover,
+      input:-webkit-autofill:focus,
+      input:-webkit-autofill:active {
+        -webkit-box-shadow: 0 0 0 1000px var(--surface) inset !important;
+        box-shadow: 0 0 0 1000px var(--surface) inset !important;
+        -webkit-text-fill-color: var(--ink) !important;
+        caret-color: var(--ink);
+        transition: background-color 9999s ease-out 0s;
+      }
+      /* Perfil secundário (somente leitura): esconde tudo que grava dados —
+         formulários de inclusão/edição, botões de editar/excluir, remover
+         cartão, "Marcar tudo" — e trava os botões de situação. O modo
+         rascunho do Resumo continua funcionando (é só simulação na tela). */
+      #app.readonly form[data-form],
+      #app.readonly form[data-editform],
+      #app.readonly .row-actions:has([data-editrow]),
+      #app.readonly [data-delcard],
+      #app.readonly [data-situacaoall] {
+        display: none !important;
+      }
+      #app.readonly .pay-toggle,
+      #app.readonly .consolidado-cell {
+        pointer-events: none;
+        cursor: default;
+      }
+      .acc-badge {
+        display: inline-block;
+        font-size: 10.5px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: var(--surface-2);
+        color: var(--ink-muted);
+        border: 1px solid var(--border);
       }
     </style>
   </head>
@@ -1409,11 +1563,27 @@
         </div>
         <nav class="sections" id="sectionNav"></nav>
         <div class="sidebar-foot">
+          <div id="profileMenu" class="profile-menu" hidden></div>
           <div id="userInfo" class="user-info">
-            <span id="userName" class="user-name"></span
-            ><button id="signOutBtn" class="signout-btn" type="button">
-              Sair
-            </button>
+            <div class="user-profile">
+              <span class="user-profile-label">Perfil</span
+              ><span id="userName" class="user-name"></span
+              ><button id="signOutBtn" class="signout-btn" type="button">
+                Sair
+              </button>
+            </div>
+            <div class="user-actions">
+              <button
+                id="profileSwitchBtn"
+                class="profile-switch-btn"
+                type="button"
+                title="Alternar conta"
+                aria-label="Alternar conta"
+                hidden
+              >
+                ⇄
+              </button>
+            </div>
           </div>
           <div id="storeStatus">
             <span class="dot"></span
@@ -1938,8 +2108,8 @@
           pessoaGroupOpen: {},
           rascunho: false,
           // Dashboard (tiles) visível ou não — de propósito não é salvo em
-          // lugar nenhum: o app sempre abre com o dashboard aparecendo.
-          showTiles: true,
+          // lugar nenhum: o app sempre abre com o dashboard fechado.
+          showTiles: false,
           rascunhoOut: {},
           rascunhoValores: {},
           rascunhoPrevValores: {},
@@ -1975,6 +2145,311 @@
 
         // Cliente Supabase (criado em initAuth(), quando SUPABASE_CONFIGURED).
         let sb = null;
+
+        // Múltiplas contas (Settings > Perfil): o Supabase só mantém UMA sessão
+        // ativa por cliente, então guardamos aqui (localStorage, só neste
+        // navegador) a sessão de cada conta já logada — id, e-mail, nome e os
+        // tokens. Trocar de conta = sb.auth.setSession() com os tokens da outra
+        // conta + recarregar a página (o app inteiro é ligado a um único
+        // user_id em bootApp). O refresh token do Supabase é rotativo: toda vez
+        // que a conta ativa renova a sessão, a cópia daqui é atualizada (ver
+        // onAuthStateChange), senão o token guardado ficaria inválido.
+        const ACCOUNTS_KEY = "livro-caixa-accounts";
+        let authSwitching = false; // suprime o reload automático durante a troca
+        function loadAccounts() {
+          try {
+            const list = JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || "[]");
+            return Array.isArray(list) ? list.filter((a) => a && a.id) : [];
+          } catch (e) {
+            return [];
+          }
+        }
+        function saveAccounts(list) {
+          try {
+            localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(list));
+          } catch (e) {}
+        }
+        function upsertAccount(session, extra) {
+          if (!session || !session.user) return;
+          const list = loadAccounts();
+          const idx = list.findIndex((a) => a.id === session.user.id);
+          const prev = idx >= 0 ? list[idx] : {};
+          const acc = {
+            ...prev,
+            id: session.user.id,
+            email: session.user.email || prev.email || "",
+            access_token: session.access_token,
+            refresh_token: session.refresh_token,
+            ...(extra || {}),
+          };
+          if (idx >= 0) list[idx] = acc;
+          else list.push(acc);
+          saveAccounts(list);
+        }
+        function updateAccountName(id, name) {
+          const list = loadAccounts();
+          const acc = list.find((a) => a.id === id);
+          if (!acc || acc.name === name) return;
+          acc.name = name;
+          saveAccounts(list);
+        }
+        function removeAccount(id) {
+          saveAccounts(loadAccounts().filter((a) => a.id !== id));
+        }
+        // Conta proprietária: a que entrou pela tela de login deste navegador
+        // (as contas extras de Settings > Perfil nunca viram proprietária).
+        // Só ela pode trocar a senha em Settings > Resetar senha.
+        const OWNER_KEY = "livro-caixa-owner";
+        function getOwnerId() {
+          try {
+            return localStorage.getItem(OWNER_KEY) || null;
+          } catch (e) {
+            return null;
+          }
+        }
+        function setOwnerId(id) {
+          try {
+            if (id) localStorage.setItem(OWNER_KEY, id);
+            else localStorage.removeItem(OWNER_KEY);
+          } catch (e) {}
+        }
+        function isOwnerActive() {
+          return !!state.authUid && getOwnerId() === state.authUid;
+        }
+        // Perfil secundário em exibição: somente leitura. Nada é gravado no
+        // banco (ver makeReadOnlyDb) — só o modo rascunho do Resumo funciona,
+        // porque ele é apenas uma simulação na tela.
+        function isReadOnly() {
+          const ownerId = getOwnerId();
+          return (
+            !state.isDemo &&
+            !!state.authUid &&
+            !!ownerId &&
+            state.authUid !== ownerId
+          );
+        }
+        function makeReadOnlyDb(db) {
+          const deny = () =>
+            Promise.reject(new Error("Perfil secundário: somente leitura."));
+          const roDoc = (d) =>
+            Object.assign({}, d, { set: deny, update: deny, delete: deny });
+          const roColl = (c) =>
+            Object.assign({}, c, { add: deny, doc: (id) => roDoc(c.doc(id)) });
+          return Object.assign({}, db, {
+            doc: (p) => roDoc(db.doc(p)),
+            collection: (p) => roColl(db.collection(p)),
+          });
+        }
+        function accountLabel(a) {
+          return (a && (a.name || a.email)) || "";
+        }
+        // Troca a sessão do cliente principal pra conta escolhida e recarrega.
+        // Se os tokens guardados não valerem mais (conta excluída, sessão
+        // revogada em outro lugar), tira a conta da lista e avisa.
+        // Perfil em exibição nesta aba: ao abrir o sistema de novo (nova aba ou
+        // navegador reaberto) o sessionStorage vem vazio, então sempre volta a
+        // mostrar o perfil principal. Recarregar a página mantém o perfil que
+        // foi escolhido.
+        const VIEWING_KEY = "livro-caixa-viewing";
+        function setViewing(id) {
+          try {
+            if (id) sessionStorage.setItem(VIEWING_KEY, id);
+            else sessionStorage.removeItem(VIEWING_KEY);
+          } catch (e) {}
+        }
+        function getViewing() {
+          try {
+            return sessionStorage.getItem(VIEWING_KEY);
+          } catch (e) {
+            return null;
+          }
+        }
+        // Cliente Supabase avulso, sem gravar nada no armazenamento do cliente
+        // principal nem renovar token sozinho.
+        function makeTmpClient(storageKey) {
+          return window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+            auth: {
+              persistSession: false,
+              autoRefreshToken: false,
+              detectSessionInUrl: false,
+              storageKey,
+            },
+          });
+        }
+        // Apaga só a cópia local da sessão do cliente principal, sem avisar o
+        // servidor. Usado quando a conta ativa é secundária e precisa continuar
+        // logada (a sessão dela segue guardada na lista de contas).
+        function clearMainSessionStorage() {
+          try {
+            const key =
+              (sb && sb.auth && sb.auth.storageKey) ||
+              "sb-" +
+                new URL(SUPABASE_URL).hostname.split(".")[0] +
+                "-auth-token";
+            localStorage.removeItem(key);
+            localStorage.removeItem(key + "-code-verifier");
+            localStorage.removeItem(key + "-user");
+          } catch (e) {}
+        }
+        // Encerra no servidor uma sessão guardada na lista (conta que não está
+        // ativa agora).
+        async function revokeStoredSession(acc) {
+          if (!acc || !acc.refresh_token) return;
+          try {
+            const tmp = makeTmpClient("livro-caixa-revoke");
+            const { error } = await tmp.auth.setSession({
+              access_token: acc.access_token,
+              refresh_token: acc.refresh_token,
+            });
+            if (!error) await tmp.auth.signOut({ scope: "local" });
+          } catch (e) {}
+        }
+
+        // Troca a sessão do cliente principal pra conta escolhida e recarrega.
+        // Se os tokens guardados não valerem mais (conta excluída, sessão
+        // revogada em outro lugar), tira a conta da lista e avisa. Devolve
+        // false quando não deu pra trocar.
+        async function switchAccount(id) {
+          const acc = loadAccounts().find((a) => a.id === id);
+          if (!acc || !sb) return false;
+          authSwitching = true;
+          const { error } = await sb.auth.setSession({
+            access_token: acc.access_token,
+            refresh_token: acc.refresh_token,
+          });
+          if (error) {
+            authSwitching = false;
+            removeAccount(id);
+            alert(
+              id === getOwnerId()
+                ? "A sessão do perfil principal expirou. Clique em Sair e entre novamente pela tela de login."
+                : "A sessão de " +
+                    accountLabel(acc) +
+                    " expirou. Adicione essa conta de novo em Settings > Perfil.",
+            );
+            renderProfileSwitch();
+            if (state.section === "perfil") renderViews();
+            return false;
+          }
+          setViewing(id);
+          location.reload();
+          return true;
+        }
+        // Sair: sempre sai do sistema e volta pra tela de login. Encerra a
+        // sessão do perfil principal, mas os perfis secundários continuam
+        // logados (só saem pela tela de Perfil) — ao entrar de novo pela tela
+        // de login, o principal é o que aparece.
+        async function logoutSystem() {
+          authSwitching = true;
+          const ownerId = getOwnerId();
+          const current = state.authUid;
+          if (current && current === ownerId) {
+            try {
+              await sb.auth.signOut({ scope: "local" });
+            } catch (e) {}
+            clearMainSessionStorage();
+          } else {
+            // A conta ativa é secundária: só limpa a sessão local (a dela
+            // continua valendo na lista) e encerra a do principal no servidor.
+            clearMainSessionStorage();
+            await revokeStoredSession(
+              loadAccounts().find((a) => a.id === ownerId),
+            );
+          }
+          if (ownerId) removeAccount(ownerId);
+          setViewing(null);
+          location.reload();
+        }
+        // Perfil > ✕: desloga um perfil secundário (o principal nunca sai por
+        // aqui, só pelo botão Sair). Se ele for o perfil em exibição, volta
+        // pro principal.
+        async function removeSecondaryAccount(id) {
+          if (!id || id === getOwnerId()) return;
+          const acc = loadAccounts().find((a) => a.id === id);
+          if (!acc) return;
+          if (id !== state.authUid) {
+            removeAccount(id);
+            await revokeStoredSession(acc);
+            renderProfileSwitch();
+            renderViews();
+            return;
+          }
+          authSwitching = true;
+          try {
+            await sb.auth.signOut({ scope: "local" });
+          } catch (e) {}
+          clearMainSessionStorage();
+          removeAccount(id);
+          const owner = loadAccounts().find((a) => a.id === getOwnerId());
+          if (owner) {
+            const { error } = await sb.auth.setSession({
+              access_token: owner.access_token,
+              refresh_token: owner.refresh_token,
+            });
+            if (error) removeAccount(owner.id);
+          }
+          setViewing(null);
+          location.reload();
+        }
+        // Depois de excluir a conta em Minha conta: se era o principal, volta
+        // pra tela de login; se era um secundário, volta pro principal.
+        async function afterAccountDeleted() {
+          authSwitching = true;
+          const current = state.authUid;
+          const wasOwner = current === getOwnerId();
+          try {
+            await sb.auth.signOut({ scope: "local" });
+          } catch (e) {}
+          clearMainSessionStorage();
+          removeAccount(current);
+          if (wasOwner) {
+            setOwnerId(null);
+          } else {
+            const owner = loadAccounts().find((a) => a.id === getOwnerId());
+            if (owner) {
+              const { error } = await sb.auth.setSession({
+                access_token: owner.access_token,
+                refresh_token: owner.refresh_token,
+              });
+              if (error) removeAccount(owner.id);
+            }
+          }
+          setViewing(null);
+          location.reload();
+        }
+        // Barra lateral: perfil em exibição + botão de alternar (só aparece
+        // quando há mais de uma conta logada neste navegador).
+        function renderProfileSwitch() {
+          const btn = document.getElementById("profileSwitchBtn");
+          const menu = document.getElementById("profileMenu");
+          if (!btn || !menu) return;
+          const accounts = state.isDemo ? [] : loadAccounts();
+          const others = accounts.filter((a) => a.id !== state.authUid);
+          btn.hidden = others.length === 0;
+          if (others.length === 0) menu.hidden = true;
+          menu.innerHTML =
+            `<div class="profile-menu-title">Alternar para</div>` +
+            others
+              .map(
+                (a) =>
+                  `<button type="button" class="profile-menu-item" data-switchacc="${esc(a.id)}"><b>${esc(accountLabel(a))}</b>${a.name ? `<small>${esc(a.email)}</small>` : ""}</button>`,
+              )
+              .join("") +
+            `<button type="button" class="profile-menu-item profile-menu-manage" data-sec-go="perfil">Gerenciar contas…</button>`;
+          menu.querySelectorAll("[data-switchacc]").forEach((b) =>
+            b.addEventListener("click", () => {
+              menu.hidden = true;
+              switchAccount(b.dataset.switchacc);
+            }),
+          );
+          const manage = menu.querySelector("[data-sec-go]");
+          if (manage)
+            manage.addEventListener("click", () => {
+              menu.hidden = true;
+              state.section = "perfil";
+              renderAll();
+            });
+        }
 
         // Adaptador que expõe o Postgres do Supabase com a MESMA forma de
         // chamadas que createMemDb() já usava (doc/collection/get/set/update/
@@ -2232,13 +2707,21 @@
             (state.settings && state.settings.displayName) ||
             state.userEmail ||
             "";
+          el.title = state.userEmail || "";
+          if (!state.isDemo && state.authUid)
+            updateAccountName(
+              state.authUid,
+              (state.settings && state.settings.displayName) || "",
+            );
+          renderProfileSwitch();
         }
         // Enquanto o nome de exibição não for preenchido, pergunta de novo
         // toda vez que entrar no sistema — "Agora não" só fecha o popup desta
         // vez (não grava nada), então ele volta a aparecer no próximo login.
         // Só some de vez quando um nome é salvo.
         function maybeShowNamePrompt() {
-          if (state.isDemo || state.settings.displayName) return;
+          if (state.isDemo || isReadOnly() || state.settings.displayName)
+            return;
           const modal = document.getElementById("nameModal");
           if (!modal) return;
           const input = document.getElementById("nameInput");
@@ -2251,8 +2734,11 @@
         // demonstração) — substitui o antigo initDb() que resolvia isso sozinho
         // via window.claude.use('db') (recurso específico do Claude Artifact).
         function bootApp(db, isDemo) {
-          state.db = db;
           state.isDemo = isDemo;
+          const readOnly = isReadOnly();
+          state.db = readOnly ? makeReadOnlyDb(db) : db;
+          db = state.db;
+          document.getElementById("app").classList.toggle("readonly", readOnly);
 
           const statusDot = document.getElementById("storeStatus");
           const statusText = document.getElementById("storeStatusText");
@@ -2260,6 +2746,9 @@
             statusDot.classList.add("offline");
             statusText.textContent =
               "modo demonstração (dados só neste navegador)";
+          } else if (readOnly) {
+            statusDot.classList.add("offline");
+            statusText.textContent = "somente leitura (rascunho liberado)";
           } else {
             statusText.textContent = "salvo automaticamente na sua conta";
           }
@@ -2418,6 +2907,7 @@
 
           sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
           let booted = false;
+          let loginViaForm = false; // true só no login feito pela tela de login
 
           // O link de redefinição de senha chega com "type=recovery" na URL — na
           // hash (#access_token=...&type=recovery), no fluxo antigo, ou na query
@@ -2441,12 +2931,14 @@
             const password = passwordInput.value;
             if (!email || !password) return;
             setBusy(true);
+            loginViaForm = true;
             const { error } = await sb.auth.signInWithPassword({
               email,
               password,
             });
             setBusy(false);
             if (error) {
+              loginViaForm = false;
               showError(
                 "Não foi possível entrar: " +
                   (error.message || "confira e-mail e senha."),
@@ -2589,7 +3081,19 @@
             location.replace(location.pathname);
           });
 
-          signOutBtn.addEventListener("click", () => sb.auth.signOut());
+          signOutBtn.addEventListener("click", () => logoutSystem());
+
+          const profileSwitchBtn = document.getElementById("profileSwitchBtn");
+          const profileMenu = document.getElementById("profileMenu");
+          profileSwitchBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            renderProfileSwitch();
+            profileMenu.hidden = !profileMenu.hidden;
+          });
+          document.addEventListener("click", (e) => {
+            if (!profileMenu.hidden && !profileMenu.contains(e.target))
+              profileMenu.hidden = true;
+          });
 
           sb.auth.onAuthStateChange((event, session) => {
             if (event === "PASSWORD_RECOVERY") isRecovery = true;
@@ -2598,7 +3102,52 @@
               return;
             }
             const user = session && session.user;
+            // Durante uma troca de conta (switchAccount/logoutSystem/etc.)
+            // quem recarrega a página é a própria função, depois de terminar.
+            if (authSwitching) {
+              if (user) upsertAccount(session);
+              return;
+            }
             if (user) {
+              if (booted && state.authUid && user.id !== state.authUid) {
+                // Outra conta entrou nesta aba (ex.: troca feita em outra aba).
+                upsertAccount(session);
+                location.reload();
+                return;
+              }
+              // Mantém a cópia da sessão em dia (inclusive TOKEN_REFRESHED),
+              // pra que alternar de volta pra esta conta continue funcionando.
+              upsertAccount(session);
+              // Proprietária: quem entrou pela tela de login. Pra quem já
+              // estava logado antes deste recurso existir (sem proprietária
+              // registrada e com uma única conta), essa conta vira a dona.
+              if (loginViaForm) {
+                loginViaForm = false;
+                setOwnerId(user.id);
+                setViewing(null);
+              } else if (!getOwnerId() && loadAccounts().length === 1) {
+                setOwnerId(user.id);
+              }
+              // Sistema aberto de novo (não é só um recarregar depois de
+              // alternar) com um perfil secundário ativo: volta pro principal.
+              const ownerId = getOwnerId();
+              if (
+                !booted &&
+                ownerId &&
+                user.id !== ownerId &&
+                getViewing() !== user.id &&
+                loadAccounts().some((a) => a.id === ownerId)
+              ) {
+                authSwitching = true;
+                // setTimeout: chamar o auth dentro do próprio callback do
+                // onAuthStateChange trava o supabase-js.
+                setTimeout(async () => {
+                  const ok = await switchAccount(ownerId);
+                  if (!ok) location.reload();
+                }, 0);
+                return;
+              }
+              state.authUid = user.id;
               state.userEmail = user.email || "";
               renderUserName();
               showApp();
@@ -2665,7 +3214,7 @@
         // sourceColl é 'fixedExpenses' (despesa -> vira receita "Outros" pra ela)
         // ou 'income' (receita -> vira despesa de Terceiro pra ela).
         async function syncShareMirror(sourceColl, sourceId, doc) {
-          if (!sb || state.isDemo) return; // só faz sentido com conta real (Supabase)
+          if (!sb || state.isDemo || isReadOnly()) return; // só faz sentido com conta real (Supabase)
           if (
             sourceColl !== "fixedExpenses" &&
             sourceColl !== "income" &&
@@ -2776,7 +3325,7 @@
         // Remove o espelho de um documento de Terceiro (usado antes de apagar o
         // próprio documento, pra não deixar a cópia órfã na outra conta).
         async function deleteShareMirror(sourceColl, item) {
-          if (!sb || state.isDemo) return;
+          if (!sb || state.isDemo || isReadOnly()) return;
           if (
             sourceColl !== "fixedExpenses" &&
             sourceColl !== "income" &&
@@ -3468,6 +4017,8 @@
             label: "Settings",
             ic: "⚙",
             children: [
+              { id: "perfil", label: "Perfil", ic: "☺" },
+              { id: "senha", label: "Resetar senha", ic: "✱" },
               { id: "compartilhamento", label: "Compartilhamento", ic: "⇄" },
               { id: "limpar", label: "Limpar dados", ic: "⌫" },
               { id: "conta", label: "Minha conta", ic: "⚠" },
@@ -3741,9 +4292,24 @@
           backdrop.hidden = !open;
         }
 
+        // Itens de Settings que somem em perfil secundário (somente leitura).
+        const READONLY_HIDDEN = new Set(["senha", "limpar", "conta"]);
         function renderNav() {
           const nav = document.getElementById("sectionNav");
-          nav.innerHTML = SECTIONS.map((s) => {
+          const ro = isReadOnly();
+          if (ro && READONLY_HIDDEN.has(state.section)) state.section = "resumo";
+          const sections = ro
+            ? SECTIONS.map((s) =>
+                s.children
+                  ? Object.assign({}, s, {
+                      children: s.children.filter(
+                        (c) => !READONLY_HIDDEN.has(c.id),
+                      ),
+                    })
+                  : s,
+              )
+            : SECTIONS;
+          nav.innerHTML = sections.map((s) => {
             if (s.children) {
               // Recolhido por padrão (só abre com o clique, ou automaticamente
               // quando um dos itens dele é o que está ativo). A seta fica grudada
@@ -4503,7 +5069,6 @@
             <button class="add" type="submit">Salvar</button>
             ${cancelBtn()}
           </form>
-          ${i.totalParcelas ? "" : `<div class="calc-preview" style="margin:0 16px 14px;">"Só este mês" altera apenas ${monthLabel(state.month)}; "este mês em diante" também muda os meses seguintes já lançados.</div>`}
         </td>
       </tr>`;
                 const hasParcelas = !!i.totalParcelas;
@@ -4597,7 +5162,6 @@
           ${cancelBtn()}
         </form>
         <div class="calc-preview js-calc-preview" hidden></div>
-        <div class="calc-preview" style="margin:0 16px 14px;">"Só este mês" altera apenas ${monthLabel(state.month)}; "este mês em diante" também muda os meses seguintes já lançados.</div>
       </td>
     </tr>`;
         }
@@ -4641,7 +5205,6 @@
           <button class="add" type="submit">Salvar</button>
           ${cancelBtn()}
         </form>
-        <div class="calc-preview" style="margin:0 16px 14px;">"Só este mês" altera apenas ${monthLabel(state.month)}; "este mês em diante" também muda os meses seguintes já lançados.</div>
       </td>
     </tr>`;
         }
@@ -5161,6 +5724,142 @@
       </div>`;
         }
 
+        // Settings > Perfil: contas logadas neste navegador + login de outra.
+        function viewPerfil() {
+          if (state.isDemo) {
+            return `
+        <div class="view-head"><h2>Perfil</h2></div>
+        <div class="card">
+          <div class="card-head"><h3>Contas logadas</h3></div>
+          <div class="empty"><b>Modo demonstração</b>Entre com uma conta de verdade pra poder logar mais de uma conta e alternar entre elas.</div>
+        </div>`;
+          }
+          const ownerId = getOwnerId();
+          // Principal sempre primeiro na lista.
+          const accounts = loadAccounts().sort(
+            (a, b) => (b.id === ownerId) - (a.id === ownerId),
+          );
+          const rows = accounts
+            .map((a) => {
+              const active = a.id === state.authUid;
+              const isOwner = a.id === ownerId;
+              const badges =
+                `<span class="acc-badge">${isOwner ? "principal" : "secundário"}</span>` +
+                (active ? ` <span class="acc-badge">em exibição</span>` : "");
+              const actions =
+                (active
+                  ? ""
+                  : `<button class="icon-btn" data-switchacc="${esc(a.id)}" title="Alternar para esta conta">⇄</button>`) +
+                (isOwner
+                  ? ""
+                  : `<button class="icon-btn" data-removeacc="${esc(a.id)}" title="Deslogar este perfil secundário">✕</button>`);
+              return `
+      <tr>
+        <td><span class="row-name">${esc(a.name || "—")}</span></td>
+        <td>${esc(a.email)}</td>
+        <td>${badges}</td>
+        <td><div class="row-actions">${actions}</div></td>
+      </tr>`;
+            })
+            .join("");
+          return `
+      <div class="view-head"><h2>Perfil</h2></div>
+      <div class="card">
+        <div class="card-head"><h3>Contas logadas</h3><span class="meta">${accounts.length}</span></div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Nome</th><th>E-mail</th><th></th><th></th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table></div>
+        <form class="add-row" data-addaccount>
+          <div class="field"><label>E-mail</label><input type="email" name="email" placeholder="outra@conta.com" autocomplete="off" required></div>
+          <div class="field"><label>Senha</label><input type="password" name="password" autocomplete="new-password" minlength="6" required></div>
+          <button class="add" type="submit" ${state.addAccountBusy ? "disabled" : ""}>${state.addAccountBusy ? "Entrando…" : "Adicionar conta"}</button>
+        </form>
+        ${state.addAccountError ? `<div class="login-error" style="margin:0 16px 16px; width:auto;">${esc(state.addAccountError)}</div>` : ""}
+        ${state.addAccountInfo ? `<div class="login-info" style="margin:0 16px 16px; width:auto;">${esc(state.addAccountInfo)}</div>` : ""}
+      </div>
+      `;
+        }
+
+        // Settings > Resetar senha: só a conta proprietária (ver getOwnerId)
+        // pode trocar a senha; com outra conta em exibição a tela só avisa.
+        function viewSenha() {
+          const head = `<div class="view-head"><h2>Resetar senha</h2></div>`;
+          if (state.isDemo) {
+            return `${head}
+        <div class="card">
+          <div class="card-head"><h3>Trocar senha</h3></div>
+          <div class="empty"><b>Modo demonstração</b>Não há conta logada, então não há senha para trocar.</div>
+        </div>`;
+          }
+          if (!isOwnerActive()) {
+            const owner = loadAccounts().find((a) => a.id === getOwnerId());
+            return `${head}
+        <div class="card">
+          <div class="card-head"><h3>Trocar senha</h3><span class="meta">${esc(state.userEmail || "")}</span></div>
+          <div class="empty"><b>Indisponível em perfil secundário</b>Só o perfil principal${owner ? ` (${esc(accountLabel(owner))})` : ""} pode trocar a senha por aqui. Perfis secundários, adicionados em Perfil, não podem ter a senha alterada.</div>
+        </div>`;
+          }
+          return `${head}
+      <div class="card">
+        <div class="card-head"><h3>Trocar senha</h3><span class="meta">${esc(state.userEmail || "")}</span></div>
+        <form class="add-row" data-resetpassword>
+          <div class="field"><label>Nova senha</label><input type="password" name="password" autocomplete="new-password" minlength="6" required></div>
+          <div class="field"><label>Repita a nova senha</label><input type="password" name="confirm" autocomplete="new-password" minlength="6" required></div>
+          <button class="add" type="submit" ${state.resetPwBusy ? "disabled" : ""}>${state.resetPwBusy ? "Salvando…" : "Salvar nova senha"}</button>
+        </form>
+        ${state.resetPwError ? `<div class="login-error" style="margin:0 16px 16px; width:auto;">${esc(state.resetPwError)}</div>` : ""}
+        ${state.resetPwInfo ? `<div class="login-info" style="margin:0 16px 16px; width:auto;">${esc(state.resetPwInfo)}</div>` : ""}
+      </div>`;
+        }
+
+        // Troca a senha da conta ativa — só quando ela é o perfil principal.
+        async function resetOwnerPassword(password) {
+          if (!isOwnerActive())
+            throw new Error("só o perfil principal pode trocar a senha.");
+          const { error } = await sb.auth.updateUser({ password });
+          if (error) throw error;
+        }
+
+        // Login de uma conta extra sem derrubar a sessão atual: usa um cliente
+        // Supabase separado, que não grava nada no armazenamento do cliente
+        // principal nem renova token sozinho — só pega a sessão e guarda na
+        // lista de contas (o refresh token só passa a girar quando ela for a
+        // conta ativa).
+        async function addAccount(email, password) {
+          const tmp = window.supabase.createClient(
+            SUPABASE_URL,
+            SUPABASE_ANON_KEY,
+            {
+              auth: {
+                persistSession: false,
+                autoRefreshToken: false,
+                detectSessionInUrl: false,
+                storageKey: "livro-caixa-add-account",
+              },
+            },
+          );
+          const { data, error } = await tmp.auth.signInWithPassword({
+            email,
+            password,
+          });
+          if (error) throw error;
+          const session = data && data.session;
+          if (!session) throw new Error("não foi possível abrir a sessão.");
+          let name = "";
+          try {
+            const { data: row } = await tmp
+              .from("documents")
+              .select("data")
+              .eq("user_id", session.user.id)
+              .eq("path", "settings/general")
+              .maybeSingle();
+            name = (row && row.data && row.data.displayName) || "";
+          } catch (e) {}
+          upsertAccount(session, { name });
+          return session.user;
+        }
+
         function compartilhamentoEditForm(i) {
           return `
     <tr>
@@ -5208,7 +5907,7 @@
           <button class="add" type="submit">Adicionar</button>
         </form>
       </div>
-      <div class="calc-preview">Como funciona: a partir de agora, todo lançamento com esse nome de Terceiro entra como saída/entrada pra você e é espelhado do lado de lá, na conta desse e-mail — Despesas fixas &gt; Terceiro vira Receitas &gt; Terceiros recorrente, Parcelamento vira Receitas &gt; Terceiros parcelada, e vice-versa nos dois casos. Editar (inclusive "só este mês"/"este mês em diante", quando aplicável) ou excluir o lançamento original atualiza o espelho automaticamente. Só funciona se o e-mail já tiver uma conta criada aqui no Saldo+.</div>`;
+      `;
         }
 
         const VIEWS = {
@@ -5218,6 +5917,8 @@
           provisao: viewProvisao,
           parcelas: viewParcelas,
           cartoes: viewCartoes,
+          perfil: viewPerfil,
+          senha: viewSenha,
           compartilhamento: viewCompartilhamento,
           limpar: viewLimparDados,
           conta: viewConta,
@@ -5228,6 +5929,43 @@
           wrap.innerHTML = `<section class="view active">${VIEWS[state.section]()}</section>`;
           bindViewEvents(wrap);
           bindAutocomplete(wrap);
+          enhancePasswordInputs(wrap);
+        }
+
+        // Ícone de olho em todo campo de senha: alterna entre mostrar e
+        // ocultar o que foi digitado. Roda nos campos fixos da página (login,
+        // redefinição de senha) e nos que as telas recriam (Settings > Perfil).
+        const PW_EYE =
+          '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+        const PW_EYE_OFF =
+          '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+        function enhancePasswordInputs(root) {
+          root
+            .querySelectorAll('input[type="password"]:not([data-pw-enhanced])')
+            .forEach((input) => {
+              input.dataset.pwEnhanced = "1";
+              const wrap = document.createElement("span");
+              wrap.className = "pw-wrap";
+              input.parentNode.insertBefore(wrap, input);
+              wrap.appendChild(input);
+              const btn = document.createElement("button");
+              btn.type = "button";
+              btn.className = "pw-toggle";
+              const setState = (shown) => {
+                btn.innerHTML = shown ? PW_EYE_OFF : PW_EYE;
+                btn.title = shown ? "Ocultar senha" : "Mostrar senha";
+                btn.setAttribute("aria-label", btn.title);
+                btn.setAttribute("aria-pressed", String(shown));
+              };
+              setState(false);
+              btn.addEventListener("click", () => {
+                const show = input.type === "password";
+                input.type = show ? "text" : "password";
+                setState(show);
+                input.focus();
+              });
+              wrap.appendChild(btn);
+            });
         }
 
         /* ============================================================
@@ -5597,6 +6335,90 @@
             });
           }
 
+          // Settings > Perfil: alternar/remover contas e logar uma nova.
+          root.querySelectorAll("[data-switchacc]").forEach((b) =>
+            b.addEventListener("click", () => switchAccount(b.dataset.switchacc)),
+          );
+          root.querySelectorAll("[data-removeacc]").forEach((b) =>
+            b.addEventListener("click", () => {
+              const acc = loadAccounts().find(
+                (a) => a.id === b.dataset.removeacc,
+              );
+              if (
+                !acc ||
+                !confirm(
+                  "Deslogar o perfil secundário " + accountLabel(acc) + "?",
+                )
+              )
+                return;
+              removeSecondaryAccount(acc.id);
+            }),
+          );
+          const addAccForm = root.querySelector("form[data-addaccount]");
+          if (addAccForm) {
+            addAccForm.addEventListener("submit", async (e) => {
+              e.preventDefault();
+              const fd = new FormData(addAccForm);
+              const email = String(fd.get("email") || "").trim();
+              const password = String(fd.get("password") || "");
+              if (!email || !password) return;
+              state.addAccountError = null;
+              state.addAccountInfo = null;
+              state.addAccountBusy = true;
+              renderViews();
+              try {
+                const user = await addAccount(email, password);
+                state.addAccountInfo =
+                  user.id === state.authUid
+                    ? "Essa já é a conta em exibição."
+                    : "Conta adicionada: " +
+                      (user.email || email) +
+                      ". Use ⇄ para alternar.";
+              } catch (err) {
+                state.addAccountError =
+                  "Não foi possível entrar: " +
+                  ((err && err.message) || "confira e-mail e senha.");
+              }
+              state.addAccountBusy = false;
+              renderProfileSwitch();
+              renderViews();
+            });
+          }
+
+          const resetPwForm = root.querySelector("form[data-resetpassword]");
+          if (resetPwForm) {
+            resetPwForm.addEventListener("submit", async (e) => {
+              e.preventDefault();
+              const fd = new FormData(resetPwForm);
+              const password = String(fd.get("password") || "");
+              const confirmPw = String(fd.get("confirm") || "");
+              state.resetPwError = null;
+              state.resetPwInfo = null;
+              if (password.length < 6) {
+                state.resetPwError =
+                  "A nova senha precisa ter pelo menos 6 caracteres.";
+              } else if (password !== confirmPw) {
+                state.resetPwError = "As senhas digitadas não são iguais.";
+              }
+              if (state.resetPwError) {
+                renderViews();
+                return;
+              }
+              state.resetPwBusy = true;
+              renderViews();
+              try {
+                await resetOwnerPassword(password);
+                state.resetPwInfo = "Senha alterada com sucesso.";
+              } catch (err) {
+                state.resetPwError =
+                  "Não foi possível trocar a senha: " +
+                  ((err && err.message) || "tente novamente.");
+              }
+              state.resetPwBusy = false;
+              renderViews();
+            });
+          }
+
           // Excluir conta: mesmo estilo de confirmação em dois passos do "Limpar
           // dados", mas sem undo (a conta de login em si é apagada de verdade).
           const delAccStartBtn = root.querySelector("[data-delaccstart]");
@@ -5623,8 +6445,7 @@
               try {
                 const { error } = await sb.rpc("delete_user");
                 if (error) throw error;
-                await sb.auth.signOut();
-                location.reload();
+                await afterAccountDeleted();
               } catch (e) {
                 state.deleteAccountBusy = false;
                 state.deleteAccountError =
@@ -6180,6 +7001,7 @@
 
         renderNav();
         renderTopbar();
+        enhancePasswordInputs(document);
         initAuth();
       })();
     </script>
