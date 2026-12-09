@@ -4857,21 +4857,15 @@
           // pagamentos por mês (months/{mês}, via state.yearPagamentos);
           // lançamentos de cartão parcelados usam a própria situação
           // (aguardando/verificado) do lançamento — cada um no sistema que já
-          // existia pra ele, só reaproveitado aqui. Só entram parcelamentos de
-          // verdade (mais de 2 parcelas) — à vista ou em até 2x não aparece.
-          // Some da tabela assim que a última parcela já passou (mesma regra
-          // de "quitado" das outras telas) — o consolidado é pra acompanhar o
-          // que ainda está rolando, não um histórico do que já terminou.
-          const maisDe2x = (n) => (Number(n) || 1) > 2;
-          const naoQuitado = (item) => !isQuitadoParcela(item, state.month);
+          // existia pra ele, só reaproveitado aqui. Entram TODOS os
+          // parcelamentos de entrada e de saída: tudo de Parcelamentos, e as
+          // receitas de Terceiros e compras de cartão com 2 parcelas ou mais
+          // (à vista/1x não é parcelamento). Aparecem sempre que tiverem
+          // alguma parcela no ano escolhido (ver sortRows), mesmo que já
+          // tenham terminado em relação ao mês aberto no resto do app.
+          const parcelado = (n) => (Number(n) || 1) > 1;
           const incomeRows = state.income
-            .filter(
-              (i) =>
-                i.pessoa &&
-                i.totalParcelas &&
-                maisDe2x(i.totalParcelas) &&
-                naoQuitado(i),
-            )
+            .filter((i) => i.pessoa && i.totalParcelas && parcelado(i.totalParcelas))
             .map((item) => ({
               id: item.id,
               nome: item.nome,
@@ -4885,7 +4879,7 @@
               cellKey: (k) => `inst:${item.id}:${k}`,
             }));
           const instRows = state.installments
-            .filter((item) => maisDe2x(item.totalParcelas) && naoQuitado(item))
+            .filter((item) => Number(item.totalParcelas) >= 1)
             .map((item) => ({
               id: item.id,
               nome: item.nome,
@@ -4901,7 +4895,7 @@
           const cardRows = state.cardTx
             .filter(
               (tx) =>
-                !tx.recorrente && maisDe2x(tx.totalParcelas) && naoQuitado(tx),
+                !tx.recorrente && parcelado(tx.totalParcelas),
             )
             .map((tx) => {
               const card = state.cards.find((c) => c.id === tx.cardId);
