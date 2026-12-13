@@ -1818,6 +1818,17 @@
           const d = new Date();
           return monthKey(d.getFullYear(), d.getMonth() + 1);
         }
+        // Ordem dos lançamentos: todo documento novo ganha createdAt (ms) na
+        // criação, e as listas são sempre ordenadas por ele — assim editar um
+        // lançamento nunca muda a posição dele na tabela (o banco devolve as
+        // linhas em ordem qualquer, e uma linha editada costuma "ir pro fim").
+        function withCreatedAt(data) {
+          if (!data || data.createdAt != null) return data;
+          return Object.assign({}, data, { createdAt: Date.now() });
+        }
+        function byCreated(a, b) {
+          return (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0);
+        }
         function uid() {
           return (
             Math.random().toString(36).slice(2, 10) +
@@ -2089,7 +2100,7 @@
               doc: (id) => docRef(path + "/" + (id || uid())),
               add: async (data) => {
                 const ref = q.doc();
-                await ref.set(data);
+                await ref.set(withCreatedAt(data));
                 return ref;
               },
             };
@@ -2113,6 +2124,9 @@
           rascunhoOut: {},
           rascunhoValores: {},
           rascunhoPrevValores: {},
+          // Lançamentos avulsos só do rascunho ({id, month, tipo, nome, valor}):
+          // nunca vão pro banco, somem ao desligar o rascunho.
+          rascunhoExtras: [],
           tabs: {},
           consolidadoYear: Number(addMonths(todayKey(), 1).slice(0, 4)),
           yearPagamentos: {},
@@ -2631,7 +2645,7 @@
                   .insert({
                     user_id: authUid,
                     path,
-                    data,
+                    data: withCreatedAt(data),
                     updated_at: new Date().toISOString(),
                   });
                 if (error) throw error;
@@ -3166,10 +3180,43 @@
           });
         }
 
+        const backfilledCreatedAt = new Map();
         function subscribeList(collPath, stateKey) {
           state.db.collection(collPath).onSnapshot((snap) => {
-            state[stateKey] = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+            const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+            // Lançamentos antigos (de antes do createdAt existir) ganham um
+            // createdAt uma única vez, na ordem em que vieram agora — fica
+            // congelada dali em diante. Se a coleção ainda não tem nenhum com
+            // createdAt, é a migração dos antigos (números pequenos, ficam
+            // antes de qualquer novo); senão é algo que chegou sem ele (ex.:
+            // espelho de compartilhamento antigo) e vai pro fim, como um novo.
+            // backfilledCreatedAt guarda o valor já decidido enquanto a
+            // gravação está a caminho — senão um refresh no meio do caminho
+            // decidiria de novo (com outro valor) e embaralharia a ordem.
+            list.forEach((i) => {
+              if (i.createdAt == null && backfilledCreatedAt.has(i.id))
+                i.createdAt = backfilledCreatedAt.get(i.id);
+            });
+            const anyHas = list.some((i) => i.createdAt != null);
+            const now = Date.now();
+            const missing = [];
+            list.forEach((i, idx) => {
+              if (i.createdAt != null) return;
+              i.createdAt = anyHas ? now + idx : idx + 1;
+              backfilledCreatedAt.set(i.id, i.createdAt);
+              missing.push(i);
+            });
+            list.sort(byCreated);
+            state[stateKey] = list;
             renderAll();
+            if (missing.length && !isReadOnly()) {
+              missing.forEach((i) => {
+                state.db
+                  .doc(collPath + "/" + i.id)
+                  .update({ createdAt: i.createdAt })
+                  .catch(() => {});
+              });
+            }
           });
         }
 
@@ -3301,6 +3348,9 @@
               seriesId: doc.seriesId,
             };
           }
+          // Mantém a posição do espelho na lista de quem recebe (o
+          // mirror_write substitui o documento inteiro a cada edição).
+          if (doc.createdAt != null) mirrorData.createdAt = doc.createdAt;
           const samePath =
             existingMirror && existingMirror.email === email
               ? existingMirror.path
@@ -3559,6 +3609,9 @@
           // valorBruto, INSS/IRPF calculados, dependentes, etc.) acompanham o
           // trecho editado.
           const seriesFields = { nome: newFields.nome, seriesId };
+          // Trechos recortados de um mesmo lançamento mantêm a posição original
+          // dele na lista (ver withCreatedAt).
+          if (item.createdAt != null) seriesFields.createdAt = item.createdAt;
           if ("pessoa" in newFields) seriesFields.pessoa = newFields.pessoa;
           // Campos antigos a preservar no trecho "depois" quando ele precisa ser
           // recriado como um novo documento (o valor antigo, não o editado).
@@ -3597,6 +3650,7 @@
                 mesInicio: monthKey,
                 mesFim: effectiveOf,
                 seriesId,
+                createdAt: item.createdAt,
               });
               const ref = await state.db.collection(collList).add(afterDoc);
               await syncShareMirror(collList, ref.id, afterDoc);
@@ -3643,6 +3697,7 @@
               mesInicio: monthKey,
               mesFim: monthKey,
               seriesId,
+              createdAt: item.createdAt,
             });
             const onlyRef = await state.db.collection(collList).add(onlyDoc);
             await syncShareMirror(collList, onlyRef.id, onlyDoc);
@@ -3658,6 +3713,7 @@
               mesInicio: monthKey,
               mesFim: monthKey,
               seriesId,
+              createdAt: item.createdAt,
             });
             const onlyRef = await state.db.collection(collList).add(onlyDoc);
             await syncShareMirror(collList, onlyRef.id, onlyDoc);
@@ -3810,7 +3866,22 @@
             (s, i) => s + val(i.id, Number(i.valor) || 0),
             0,
           );
-          const totalIncome = totalIncomeOwn + totalIncomeOther;
+          // Lançamentos avulsos do rascunho (só existem na tela, ver
+          // state.rascunhoExtras): somam nas entradas/saídas do mês simulado.
+          const rascExtras = state.rascunho
+            ? state.rascunhoExtras.filter((x) => x.month === key)
+            : [];
+          const rascEntradas = rascExtras.filter((x) => x.tipo === "entrada");
+          const rascSaidas = rascExtras.filter((x) => x.tipo === "saida");
+          const totalRascEntradas = rascEntradas.reduce(
+            (s, x) => s + val(x.id, Number(x.valor) || 0),
+            0,
+          );
+          const totalRascSaidas = rascSaidas.reduce(
+            (s, x) => s + val(x.id, Number(x.valor) || 0),
+            0,
+          );
+          const totalIncome = totalIncomeOwn + totalIncomeOther + totalRascEntradas;
 
           // Saídas — despesas fixas próprias x despesas de "Terceiros" (contas pagas por
           // Rafael mas referentes/a ressarcir por outra pessoa, ex.: "Papai"). Na planilha
@@ -3957,14 +4028,17 @@
             if (net < 0) terceirosPendente += -net;
           });
           const totalPendente =
-            pendente.reduce((s, p) => s + p.valor, 0) + terceirosPendente;
+            pendente.reduce((s, p) => s + p.valor, 0) +
+            terceirosPendente +
+            totalRascSaidas;
 
           const totalSaidas =
             totalFixed +
             totalInst +
             totalThirdParty +
             totalCards +
-            totalProvisoes;
+            totalProvisoes +
+            totalRascSaidas;
           const saldo = totalIncome - totalSaidas;
 
           return {
@@ -3992,6 +4066,10 @@
             totalPendente,
             provisionsMonth,
             totalProvisoes,
+            rascEntradas,
+            rascSaidas,
+            totalRascEntradas,
+            totalRascSaidas,
           };
         }
 
@@ -4631,6 +4709,14 @@
           const saidasProvisao = c.provisionsMonth.map((p) =>
             leaf("Provisão", p.item.nome, -p.restante, -1, p.item.id),
           );
+          // Avulsos do rascunho (só simulação, não gravados no banco).
+          const rascLeaf = (x, sign) =>
+            Object.assign(
+              leaf("Rascunho", x.nome, sign * (Number(x.valor) || 0), sign, x.id),
+              { draftExtra: true },
+            );
+          const entradasRascunho = c.rascEntradas.map((x) => rascLeaf(x, 1));
+          const saidasRascunho = c.rascSaidas.map((x) => rascLeaf(x, -1));
 
           // Terceiros positivo (ela te deve mais do que você deve pra ela) vai
           // pra Entradas; negativo (você deve mais pra ela) vai pra Saídas,
@@ -4649,20 +4735,26 @@
             saidasDespesas.length +
             saidasParcelamentos.length +
             saidasCartoes.length +
-            saidasProvisao.length;
+            saidasProvisao.length +
+            entradasRascunho.length +
+            saidasRascunho.length;
           const entries = [
-            ...(entradasPropria.length || terceirosEntradas.length
+            ...(entradasPropria.length ||
+            terceirosEntradas.length ||
+            entradasRascunho.length
               ? [
                   head("Entradas", true),
                   ...section("Própria", entradasPropria),
                   ...section("Terceiros", terceirosEntradas),
+                  ...section("Rascunho", entradasRascunho),
                 ]
               : []),
             ...(saidasDespesas.length ||
             saidasParcelamentos.length ||
             saidasCartoes.length ||
             terceirosSaidas.length ||
-            saidasProvisao.length
+            saidasProvisao.length ||
+            saidasRascunho.length
               ? [
                   head("Saídas", true),
                   ...section("Despesas", saidasDespesas),
@@ -4670,6 +4762,7 @@
                   ...section("Cartões", saidasCartoes),
                   ...section("Terceiros", terceirosSaidas),
                   ...section("Provisão", saidasProvisao),
+                  ...section("Rascunho", saidasRascunho),
                 ]
               : []),
           ];
@@ -4760,7 +4853,7 @@
         ${draftMode ? draftCell(e.id) : ""}
         <td><span class="row-name">${esc(e.nome)}</span><div class="row-cat">${esc(e.tipo)}</div></td>
         <td class="num" style="color:${e.sign > 0 ? "var(--good)" : "var(--bad)"}">${valorCell}</td>
-        <td>${chipFor(e)}</td>
+        <td>${e.draftExtra ? `<button class="icon-btn" data-rascunhodel="${esc(e.id)}" title="Remover do rascunho">✕</button>` : chipFor(e)}</td>
       </tr>`;
                   }
                   const isOpen = !!state.resumoOpen[e.key];
@@ -4814,6 +4907,16 @@
             }
           </div>
         </div>
+        ${
+          draftMode
+            ? `<form class="add-row" data-rascunhoadd style="border-bottom:1px solid var(--border);" title="Lançamento só de simulação — não é salvo e some ao desligar o rascunho">
+          <div class="field"><label>Lançamento (rascunho)</label><input type="text" name="nome" placeholder="Lançamento" required></div>
+          <div class="field"><label>Valor</label><input class="money" type="text" inputmode="decimal" name="valor" placeholder="0,00" required></div>
+          <div class="field"><label>Tipo</label><select name="tipo"><option value="entrada"${state.rascunhoTipo !== "saida" ? " selected" : ""}>Entrada</option><option value="saida"${state.rascunhoTipo === "saida" ? " selected" : ""}>Saída</option></select></div>
+          <button class="add" type="submit">Adicionar</button>
+        </form>`
+            : ""
+        }
         <div class="table-wrap"><table class="${draftMode ? "rascunho-mode" : ""}">
           <thead><tr>${draftMode ? '<th class="rascunho-cell"></th>' : ""}<th>Item</th><th class="num">Valor</th><th>Situação</th></tr></thead>
           <tbody>${body}</tbody>
@@ -4909,10 +5012,16 @@
                 cellKey: (k) => `card:${tx.id}:${k}`,
               };
             });
+          // Mesma ordem de lançamento do resto do app (ver withCreatedAt).
+          const createdOf = (r) => {
+            const src = [...state.income, ...state.installments, ...state.cardTx]
+              .find((x) => x.id === r.id);
+            return (src && Number(src.createdAt)) || 0;
+          };
           const sortRows = (list) =>
             list
               .filter((r) => allCols.some((k) => r.infoFor(k)))
-              .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+              .sort((a, b) => createdOf(a) - createdOf(b));
           const entradaRows = sortRows(incomeRows);
           const saidaRows = sortRows([...instRows, ...cardRows]);
           const allRows = [...entradaRows, ...saidaRows];
@@ -5924,7 +6033,68 @@
           bindViewEvents(wrap);
           bindAutocomplete(wrap);
           enhancePasswordInputs(wrap);
+          focusDefaultField();
         }
+        // Padrão do app: toda vez que a tela é (re)desenhada — troca de tela,
+        // de aba, de cartão, de mês, depois de lançar/editar/excluir — o
+        // cursor fica no 1º campo do add-row da tela (ou do formulário de
+        // edição, se tiver uma linha sendo editada). Só não rouba o foco de
+        // um campo digitável FORA do conteúdo (ex.: popup de nome, login).
+        function focusDefaultField() {
+          const modal = document.getElementById("nameModal");
+          if (modal && !modal.hidden) return;
+          const a = document.activeElement;
+          const wrap = document.getElementById("views");
+          if (
+            a &&
+            !wrap.contains(a) &&
+            (a.tagName === "INPUT" || a.tagName === "SELECT" || a.tagName === "TEXTAREA")
+          )
+            return;
+          const form =
+            (state.editing && wrap.querySelector("form[data-editform]")) ||
+            wrap.querySelector("form.add-row[data-form], form[data-rascunhoadd]");
+          if (form) focusFirstField(form);
+        }
+        // 1º campo digitável de um formulário de lançamento (pula hidden,
+        // checkbox/radio e campos escondidos). Fecha a lista de sugestões que
+        // o foco abriria, pra não cobrir a tela logo depois de lançar.
+        function focusFirstField(form) {
+          const first = [...form.querySelectorAll("input, select, textarea")].find(
+            (el) =>
+              el.type !== "hidden" &&
+              el.type !== "checkbox" &&
+              el.type !== "radio" &&
+              !el.disabled &&
+              !el.closest("[hidden]"),
+          );
+          if (!first) return;
+          // preventScroll: ao clicar em algo no meio da lista (pago/pendente,
+          // rascunho...) a tela redesenha, mas não pula de volta pro topo.
+          first.focus({ preventScroll: true });
+          if (typeof acClose === "function") acClose();
+        }
+
+        // Clicar (ou entrar com Tab) num campo que já tem valor seleciona
+        // tudo, pra digitar o novo valor direto, sem apagar o antigo — vale
+        // pros formulários de lançamento, de edição e os campos do rascunho.
+        const SELECT_ON_FOCUS = new Set(["text", "number", "search", "tel", "email", "url"]);
+        let justFocused = null;
+        document.addEventListener("focusin", (e) => {
+          const el = e.target;
+          if (!(el instanceof HTMLInputElement)) return;
+          if (!SELECT_ON_FOCUS.has(el.type) || !el.value || el.readOnly) return;
+          try {
+            el.select();
+          } catch (err) {}
+          justFocused = el;
+        });
+        // O mouseup do próprio clique desfaria a seleção (põe o cursor onde
+        // clicou) — cancela só esse primeiro mouseup.
+        document.addEventListener("mouseup", (e) => {
+          if (justFocused && e.target === justFocused) e.preventDefault();
+          justFocused = null;
+        });
 
         // Ícone de olho em todo campo de senha: alterna entre mostrar e
         // ocultar o que foi digitado. Roda nos campos fixos da página (login,
@@ -6009,6 +6179,40 @@
             cb.addEventListener("change", () => {
               const ids = cb.dataset.rascunhogroup.split(",").filter(Boolean);
               ids.forEach((id) => setRascunhoOut(id, cb.checked));
+              renderAll();
+            });
+          });
+          // Avulsos do rascunho: ficam só em memória (state.rascunhoExtras),
+          // por isso funcionam até no perfil somente leitura.
+          const rascForm = root.querySelector("form[data-rascunhoadd]");
+          if (rascForm) {
+            rascForm.addEventListener("submit", (e) => {
+              e.preventDefault();
+              const fd = new FormData(rascForm);
+              const nome = String(fd.get("nome") || "").trim();
+              const valor = Math.abs(parseMoney(fd.get("valor")));
+              if (!nome) return;
+              const tipo = fd.get("tipo") === "saida" ? "saida" : "entrada";
+              state.rascunhoTipo = tipo;
+              state.rascunhoExtras.push({
+                id: "rascunho:" + uid(),
+                month: state.month,
+                tipo,
+                nome,
+                valor,
+              });
+              renderAll();
+              const novo = document.querySelector("form[data-rascunhoadd]");
+              if (novo) focusFirstField(novo);
+            });
+          }
+          root.querySelectorAll("[data-rascunhodel]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const id = btn.dataset.rascunhodel;
+              state.rascunhoExtras = state.rascunhoExtras.filter((x) => x.id !== id);
+              delete state.rascunhoOut[id];
+              delete state.rascunhoValores[id];
+              delete state.rascunhoPrevValores[id];
               renderAll();
             });
           });
@@ -6594,8 +6798,14 @@
                 return;
               }
               const data = forms[key](fd);
+              // Depois de lançar, o cursor volta pro 1º campo do formulário
+              // (Lançamento/Terceiro...) — o redesenho da tela já faz isso
+              // (focusDefaultField); aqui cobre o caso de ainda não ter redesenhado.
               const ref = await state.db.collection(collFor[key]).add(data);
               form.reset();
+              const current =
+                document.querySelector(`#views form[data-form="${key}"]`) || form;
+              focusFirstField(current);
               if (
                 key === "fixedThird" ||
                 key === "incomeOther" ||
@@ -6938,6 +7148,7 @@
               state.rascunhoOut = {};
               state.rascunhoValores = {};
               state.rascunhoPrevValores = {};
+              state.rascunhoExtras = [];
             }
             renderAll();
           });
