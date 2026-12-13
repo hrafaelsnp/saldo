@@ -1154,6 +1154,41 @@
         .rascunho-label {
           display: none;
         }
+        /* Topbar compacto pra caber em celular (ex.: iPhone 16 Plus, 430px):
+           antes o nome do mês tinha largura mínima de 168px e os botões da
+           direita (tema/dashboard/rascunho) passavam da borda da tela. */
+        #topbar {
+          gap: 8px;
+        }
+        #topbar > div:last-child {
+          gap: 6px !important;
+          flex-shrink: 0;
+        }
+        .month-switch {
+          gap: 4px;
+          min-width: 0;
+        }
+        .month-switch button {
+          width: 28px;
+          height: 28px;
+          flex: 0 0 auto;
+        }
+        .month-label {
+          min-width: 0;
+          font-size: 15px;
+          white-space: nowrap;
+        }
+        .dash-toggle {
+          padding: 6px 8px;
+          font-size: 11px;
+        }
+        /* iPhone dá zoom automático ao focar campo com fonte < 16px — e com
+           o cursor indo sozinho pro 1º campo, a tela ficava "cortada"/zoom. */
+        input,
+        select,
+        textarea {
+          font-size: 16px !important;
+        }
       }
 
       /* ---------- Login (e-mail / Supabase) ---------- */
